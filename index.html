@@ -196,6 +196,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .bar.cl{border-top-left-radius:0;border-bottom-left-radius:0}
 .bar.cr{border-top-right-radius:0;border-bottom-right-radius:0}
 .bar.ghost{opacity:.7;border-style:dashed;background:#fff}
+.bar.tentev,.dcard.tentev{border-style:dashed;border-left-style:dashed;background:repeating-linear-gradient(135deg,#fff 0 .5em,color-mix(in srgb,var(--c) 12%,#fff) .5em 1em)}
+.tb{display:inline-block;font-size:.8em;font-weight:700;line-height:1.3;padding:0 .3em;margin-right:.25em;border:1px dashed #5a3e00;border-radius:.25em;background:#fff8e1;color:#5a3e00;vertical-align:.05em}
+.tentbox{margin:8px 0;padding:8px 12px;border:1px dashed #8a6d00;border-radius:8px;background:#fff8e1;color:#3d2c00}
 .bar .pend{display:inline-block;margin-top:.2em;font-size:.8em;background:#fff3cd;border:1px solid #f0d27a;border-radius:.3em;padding:0 .4em;color:#7a5b00}
 .bar.dragging{opacity:.4}
 .compact .bar{padding:.15em .4em}
@@ -224,15 +227,18 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .mc.part{border-radius:999px}
 .mc.conf{background:var(--mc);color:#fff}
 .mc.tent{background:#fff;color:var(--mc);border-style:dashed}
+.mc.lead{background:var(--mc);color:#fff;box-shadow:0 0 0 .1em #fff,0 0 0 .24em #1a1a1c;margin-left:.2em;margin-right:.3em}
+.mcn .lb2{display:inline-block;margin-left:.3em;padding:0 .35em;border:1px solid #1a1a1c;border-radius:.25em;font-size:.85em;font-weight:700}
 .mcw{display:inline-flex;align-items:center;gap:6px;margin:3px 10px 3px 0}
 .mcw .mc{font-size:16px;min-width:30px;height:30px}
 .mcn{font-size:16px}
 .pick{display:flex;flex-wrap:wrap;gap:6px}
 .pick .pk{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 10px 4px 6px;border:1px solid #d6dce2;border-radius:8px;background:#fff;cursor:pointer;font-size:15px}
 .pick .pk .mc{font-size:15px;min-width:28px;height:28px}
-.pick .pk:not(.conf):not(.tent) .mc{opacity:.45}
+.pick .pk:not(.conf):not(.tent):not(.lead) .mc{opacity:.45}
 .pick .pk.conf{border-color:#1a1a1c;background:#eef4ff}
 .pick .pk.tent{border-color:#1a1a1c;border-style:dashed;background:#fff}
+.pick .pk.lead{border:2px solid #1a1a1c;background:#fff8e1}
 .pick .pks{font-weight:700;min-width:1em}
 .pick label{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #d6dce2;border-radius:999px;cursor:pointer;user-select:none}
 .pick input{width:auto;margin:0}
@@ -505,7 +511,9 @@ function sanitizeState(st) {
     e.items = Array.isArray(e.items) ? e.items.map(String) : [];
     e.memberIds = Array.isArray(e.memberIds) ? e.memberIds.map(SAFE_ID) : [];
     e.tentativeIds = Array.isArray(e.tentativeIds) ? e.tentativeIds.map(SAFE_ID).filter(i => e.memberIds.includes(i)) : [];
+    e.leaderIds = Array.isArray(e.leaderIds) ? e.leaderIds.map(SAFE_ID).filter(i => e.memberIds.includes(i) && !e.tentativeIds.includes(i)) : [];
     e.startTime = SAFE_TIME(e.startTime); e.endTime = e.startTime ? SAFE_TIME(e.endTime) : '';
+    e.tentative = e.tentative === true || e.tentative === 'true' || e.tentative === 1; e.tentNote = e.tentative ? String(e.tentNote || '').slice(0, 200) : '';
     if (!e.startTime) {               // 古い形式（参加事項の「時間 09:00〜17:00」）を時刻の欄へ移す
       const i = e.items.findIndex(s => /^時間\s*\d{1,2}:\d{2}/.test(s));
       if (i >= 0) {
@@ -670,12 +678,18 @@ function mColor(m, list = state.members) {
 }
 const dispName = m => (m && String(m.displayName || '').trim()) || shortName(m && m.name).charAt(0) || '？';
 const isTent = (e, id) => (e.tentativeIds || []).includes(id);
+const isLead = (e, id) => (e.leaderIds || []).includes(id);
+const mState = (e, id) => isLead(e, id) ? 'lead' : isTent(e, id) ? 'tent' : 'conf';
+const ST_NAME = { conf: '本', tent: '仮', lead: '責任者' };
+const byLead = e => (a, b) => isLead(e, b.id) - isLead(e, a.id);   // 責任者を先頭に
+const tentTip = e => e.tentative ? '\n【仮決定】' + (e.tentNote ? '理由：' + e.tentNote : '（理由の記入なし）') : '';
+const tentBadge = e => e.tentative ? `<span class="tb" title="${esc('仮決定' + (e.tentNote ? '：' + e.tentNote : ''))}">仮</span>` : '';
 function mChip(m, e, big) {                    // 参加者の札（e があれば仮/本を反映）
-  const tent = e ? isTent(e, m.id) : false, part = m.empType === 'part';
-  const label = `${m.name}（${part ? 'バイト' : '社員'}${e ? '・' + (tent ? '仮' : '本') : ''}）`;
-  return `<span class="mc ${part ? 'part' : 'staff'} ${tent ? 'tent' : 'conf'}" style="--mc:${mColor(m)}" title="${esc(label)}" aria-label="${esc(label)}">${esc(dispName(m))}</span>${big ? `<span class="mcn">${esc(m.name)}${tent ? '（仮）' : ''}</span>` : ''}`;
+  const s = e ? mState(e, m.id) : 'conf', part = m.empType === 'part';
+  const label = `${m.name}（${part ? 'バイト' : '社員'}${e ? '・' + ST_NAME[s] : ''}）`;
+  return `<span class="mc ${part ? 'part' : 'staff'} ${s}" style="--mc:${mColor(m)}" title="${esc(label)}" aria-label="${esc(label)}">${esc(dispName(m))}</span>${big ? `<span class="mcn">${esc(m.name)}${s === 'tent' ? '（仮）' : s === 'lead' ? '<span class="lb2">責任者</span>' : ''}</span>` : ''}`;
 }
-const chipsOf = e => e.memberIds.map(member).filter(Boolean).map(m => mChip(m, e)).join('');
+const chipsOf = e => e.memberIds.map(member).filter(Boolean).sort(byLead(e)).map(m => mChip(m, e)).join('');
 // 承認のしくみは廃止（2026-11-25）：誰の変更もすぐ反映。設定を変えられるのは管理者だけ
 const pendingFor = () => null;
 const isAdmin = (m = me()) => !!m && (m.role === 'admin' || m.role === 'approver');
@@ -748,9 +762,9 @@ function render() {
       const memLine = e.memberIds.length ? `<div class="mm">${chipsOf(e)}</div>` : '';
       const itemList = e.items.length ? `<ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '';
       const pos = multi ? `grid-column:${cs}/${ce + 1};grid-row:${lane + 2};` : '';
-      const bar = `<div class="bar ${cl ? 'cl' : ''} ${cr ? 'cr' : ''} ${x.ghost ? 'ghost' : ''}" draggable="${!x.ghost}" data-id="${e.id}" data-ghost="${x.ghost || ''}"
-        style="${pos}--c:${st.color}" title="${esc(e.title)}（${period(e)}）">
-        <div class="t">${cl ? '◀ ' : ''}${e.startTime && !cl ? `<span class="tm">${hm(e.startTime)}</span>` : ''}${esc(e.title)}${cr ? ' ▶' : ''}</div>
+      const bar = `<div class="bar ${cl ? 'cl' : ''} ${cr ? 'cr' : ''} ${x.ghost ? 'ghost' : ''} ${e.tentative ? 'tentev' : ''}" draggable="${!x.ghost}" data-id="${e.id}" data-ghost="${x.ghost || ''}"
+        style="${pos}--c:${st.color}" title="${esc(e.title)}（${period(e)}）${esc(tentTip(e))}">
+        <div class="t">${cl ? '◀ ' : ''}${tentBadge(e)}${e.startTime && !cl ? `<span class="tm">${hm(e.startTime)}</span>` : ''}${esc(e.title)}${cr ? ' ▶' : ''}</div>
         ${view.density === 'normal' ? memLine : ''}
         ${view.density === 'detail' ? itemList + memLine + (fieldText(e).length ? `<div class="meta">${fieldText(e).map(([f, v]) => esc(f.label + '：' + v)).join('　')}</div>` : '') : ''}
         ${badge}</div>`;
@@ -780,11 +794,12 @@ function renderDay(list) {
     .sort((a, b) => (b.start !== b.end) - (a.start !== a.end) || byTime(a, b));
   const cards = items.map(e => {
     const st = site(e.siteId);
-    const names = e.memberIds.map(member).filter(Boolean);
-    return `<div class="dcard" data-id="${e.id}" style="--c:${st.color}">
-      <div class="dt">${e.start === e.end ? `<span class="tm">${e.startTime ? timeRange(e) : '終日'}</span>` : ''}${esc(e.title)}</div>
+    const names = e.memberIds.map(member).filter(Boolean).sort(byLead(e));
+    return `<div class="dcard ${e.tentative ? 'tentev' : ''}" data-id="${e.id}" style="--c:${st.color}" title="${esc(e.title)}${esc(tentTip(e))}">
+      <div class="dt">${tentBadge(e)}${e.start === e.end ? `<span class="tm">${e.startTime ? timeRange(e) : '終日'}</span>` : ''}${esc(e.title)}</div>
       <div class="dp">${period(e)}${fieldText(e).length ? '　' + fieldText(e).map(([f, v]) => esc(f.label + '：' + v)).join('　') : ''}</div>
       ${view.density !== 'compact' && e.items.length ? `<ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
+      ${e.tentative && e.tentNote ? `<div class="dm">仮の理由：${esc(e.tentNote)}</div>` : ''}
       ${names.length ? `<div class="dm mm">${names.map(m => `<span class="mcw">${mChip(m, e, true)}</span>`).join('')}</div>` : ''}
       ${view.density === 'detail' && e.memo ? `<div class="dm" style="white-space:pre-wrap">📝 ${esc(e.memo)}</div>` : ''}
     </div>`;
@@ -807,7 +822,7 @@ function searchEvents(q) {
   const terms = normText(q).split(/\s+/).filter(Boolean);
   if (!terms.length) return [];
   return state.events.filter(e => {
-    const hay = normText([e.title, e.items.join(' '), e.memo, site(e.siteId).name, e.updatedBy,
+    const hay = normText([e.title, e.items.join(' '), e.memo, e.tentative ? '仮決定 ' + e.tentNote : '', site(e.siteId).name, e.updatedBy,
       e.memberIds.map(member).filter(Boolean).map(m => m.name).join(' ')].join(' '));
     return terms.every(t => hay.includes(t));
   });
@@ -941,12 +956,13 @@ function openDetail(id, ghostId) {
   const e = ghostId ? req.after : state.events.find(x => x.id === id);
   if (!e) return;
   const st = site(e.siteId);
-  const mems = e.memberIds.map(member).filter(Boolean);
+  const mems = e.memberIds.map(member).filter(Boolean).sort(byLead(e));
   const isAp = false;   // 承認は廃止
   openModal(`
     <span class="tag" style="--c:${st.color}"><i></i>${esc(st.name)}</span>
-    <h2 style="margin-top:8px">${esc(e.title)}</h2>
+    <h2 style="margin-top:8px">${tentBadge(e)}${esc(e.title)}</h2>
     <div class="hint" style="font-size:14px">📅 ${period(e)}</div>
+    ${e.tentative ? `<div class="tentbox"><b>仮決定</b>${e.tentNote ? '：' + esc(e.tentNote) : '（理由の記入なし）'}</div>` : ''}
     ${req ? `<div class="warn">⏳ <b>${KIND[req.kind]}の承認待ち</b>（依頼者：${esc(member(req.byId)?.name || '不明')}）
       <pre style="white-space:pre-wrap;font-family:inherit;margin:6px 0 0">${esc(describe(req.kind, req.before, req.after))}</pre></div>` : ''}
     ${fieldText(e).length ? `<table class="kv">${fieldText(e).map(([f, val]) => `<tr><th>${esc(f.label)}</th><td>${esc(val)}</td></tr>`).join('')}</table>` : ''}
@@ -954,7 +970,7 @@ function openDetail(id, ghostId) {
     ${e.items.length ? `<ul class="list">${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<div class="hint">（なし）</div>'}
     <h3>参加メンバー（${mems.length}名）</h3>
     <div class="mm">${mems.length ? mems.map(m => `<span class="mcw">${mChip(m, e, true)}</span>`).join('') : '<span class="hint">（未設定）</span>'}</div>
-    ${mems.length ? '<div class="hint" style="margin-top:4px">色地＝本メンバー、白地＝仮メンバー。□＝社員、○＝バイト</div>' : ''}
+    ${mems.length ? '<div class="hint" style="margin-top:4px">色地＝本メンバー、白地＝仮メンバー、黒い外枠＝責任者。□＝社員、○＝バイト</div>' : ''}
     ${e.memo ? `<h3>メモ</h3><div style="white-space:pre-wrap">${esc(e.memo)}</div>` : ''}
     ${e.updatedBy ? `<div class="hint" style="margin-top:12px">最終更新：${esc(e.updatedBy)}${e.updatedAt ? '（' + fmtTime(e.updatedAt) + '）' : ''}</div>` : ''}
     <div class="actions">
@@ -978,13 +994,17 @@ function openEditor(id, date, copyFrom) {
   const src = copyFrom ? state.events.find(x => x.id === copyFrom) : null;   // 複製の元
   const d = date || (e ? e.start : ymd(new Date()));
   const v = e || (src ? { ...src, items: [...src.items], memberIds: [...src.memberIds] }
-                      : { title: '', siteId: state.sites[0]?.id, start: d, end: d, startTime: '', endTime: '', items: [], memberIds: [], tentativeIds: [], memo: '' });
+                      : { title: '', siteId: state.sites[0]?.id, start: d, end: d, startTime: '', endTime: '', items: [], memberIds: [], tentativeIds: [], leaderIds: [], memo: '' });
   const needs = false;   // 承認は廃止
   openModal(`
     <h2>${e ? '案件を編集' : src ? '案件を複製' : '新しい案件'}</h2>
     ${src ? '<div class="hint">日付などを直して「保存する」を押すと、新しい案件として追加されます。</div>' : ''}
     <label class="f">案件名（表題） <span class="hint">※カレンダーに必ず表示されます</span></label>
     <input id="fTitle" value="${esc(v.title)}" placeholder="例：外壁足場組立" maxlength="100">
+    <span class="f" id="fStLbl">決定の状態</span>
+    <div class="seg2" role="radiogroup" aria-labelledby="fStLbl"><label><input type="radio" name="fSt" value="conf" ${v.tentative ? '' : 'checked'}><span>本決定</span></label><label><input type="radio" name="fSt" value="tent" ${v.tentative ? 'checked' : ''}><span>仮決定</span></label></div>
+    <div id="fTentWrap" ${v.tentative ? '' : 'hidden'}><label class="f" for="fTentNote">仮の理由 <span class="hint">任意。カーソルを合わせると表示されます</span></label>
+    <input id="fTentNote" value="${esc(v.tentNote || '')}" placeholder="例：お客様の返事待ち／日程の再調整中" maxlength="200"></div>
     <label class="f">区分（色分け）</label>
     <select id="fSite">${state.sites.map(s => `<option value="${s.id}" ${s.id === v.siteId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
     <div class="row2">
@@ -1003,19 +1023,20 @@ function openEditor(id, date, copyFrom) {
     }).join('')}</div>` : ''}
     <label class="f">参加事項 <span class="hint">1行に1つずつ書いてください</span></label>
     <textarea id="fItems" placeholder="例：&#10;足場業者 搬入 8:00&#10;近隣あいさつ">${esc(v.items.join('\n'))}</textarea>
-    <label class="f">参加メンバー <span class="hint">押すたびに「本 → 仮 → 外す」と切り替わります</span></label>
-    <div class="pick">${state.members.map(m => { const s = !v.memberIds.includes(m.id) ? '' : (v.tentativeIds || []).includes(m.id) ? 'tent' : 'conf';
-      return `<button type="button" class="pk ${s}" data-pk="${m.id}" data-st="${s}" aria-pressed="${!!s}">${mChip(m)}<span class="pkn">${esc(m.name)}</span><span class="pks">${s === 'conf' ? '本' : s === 'tent' ? '仮' : ''}</span></button>`; }).join('')}</div>
+    <label class="f">参加メンバー <span class="hint">押すたびに「本 → 仮 → 責任者 → 外す」と切り替わります</span></label>
+    <div class="pick">${state.members.map(m => { const s = !v.memberIds.includes(m.id) ? '' : mState(v, m.id);
+      return `<button type="button" class="pk ${s}" data-pk="${m.id}" data-st="${s}" aria-pressed="${!!s}">${mChip(m)}<span class="pkn">${esc(m.name)}</span><span class="pks">${ST_NAME[s] || ''}</span></button>`; }).join('')}</div>
     <label class="f">メモ（任意）</label>
     <textarea id="fMemo" style="min-height:56px">${esc(v.memo)}</textarea>
     ${needs ? '<div class="warn">📨 保存すると<b>承認依頼</b>が送られます。承認されるとカレンダーに反映されます。</div>' : ''}
     <div class="actions"><button data-act="close">キャンセル</button><button class="primary" id="fSave">${needs ? '承認依頼を送る' : '保存する'}</button></div>`);
   $('#fTitle').focus();
+  document.querySelectorAll('input[name=fSt]').forEach(r => r.onchange = () => { $('#fTentWrap').hidden = !document.querySelector('input[name=fSt][value=tent]').checked; });
   document.querySelectorAll('.pick [data-pk]').forEach(b => b.onclick = () => {   // 本 → 仮 → 外す
-    const next = { '': 'conf', conf: 'tent', tent: '' }[b.dataset.st];
+    const next = { '': 'conf', conf: 'tent', tent: 'lead', lead: '' }[b.dataset.st];
     b.dataset.st = next; b.className = 'pk ' + next; b.setAttribute('aria-pressed', !!next);
-    b.querySelector('.pks').textContent = next === 'conf' ? '本' : next === 'tent' ? '仮' : '';
-    const c = b.querySelector('.mc'); c.classList.toggle('tent', next === 'tent'); c.classList.toggle('conf', next !== 'tent');
+    b.querySelector('.pks').textContent = ST_NAME[next] || '';
+    const c = b.querySelector('.mc'); ['conf', 'tent', 'lead'].forEach(k => c.classList.toggle(k, k === (next || 'conf')));
   });
   document.querySelectorAll('.timepick [data-tp]').forEach(b => b.onclick = () => {   // よく使う時刻をワンタッチで入れる
     $('#fStartTime').value = b.dataset.tp; if (!b.dataset.tp) $('#fEndTime').value = '';
@@ -1035,7 +1056,10 @@ function openEditor(id, date, copyFrom) {
       items: $('#fItems').value.split('\n').map(s => s.trim()).filter(Boolean),
       memberIds: [...document.querySelectorAll('.pick [data-pk]')].filter(b => b.dataset.st).map(b => b.dataset.pk),
       tentativeIds: [...document.querySelectorAll('.pick [data-pk]')].filter(b => b.dataset.st === 'tent').map(b => b.dataset.pk),
+      leaderIds: [...document.querySelectorAll('.pick [data-pk]')].filter(b => b.dataset.st === 'lead').map(b => b.dataset.pk),
       memo: $('#fMemo').value.trim(),
+      tentative: document.querySelector('input[name=fSt][value=tent]').checked,
+      tentNote: document.querySelector('input[name=fSt][value=tent]').checked ? $('#fTentNote').value.trim().slice(0, 200) : '',
       fields: Object.assign({}, ...[...document.querySelectorAll('#sheet .cf')]
         .filter(i => (i.type !== 'radio' || i.checked) && i.value.trim()).map(i => ({ [i.dataset.fid]: i.value.trim() }))),
     };
@@ -1049,9 +1073,9 @@ function openEditor(id, date, copyFrom) {
 /* ========== 変更・承認・通知 ========== */
 function describe(kind, b, a) {
   const x = a || b;
-  const names = ev => ev.memberIds.map(i => member(i) ? member(i).name + (isTent(ev, i) ? '（仮）' : '') : '').filter(Boolean).join('、') || '（なし）';
+  const names = ev => ev.memberIds.map(i => member(i) ? member(i).name + (isTent(ev, i) ? '（仮）' : isLead(ev, i) ? '（責任者）' : '') : '').filter(Boolean).join('、') || '（なし）';
   if (kind !== 'update') {
-    return `案件：${x.title}\n区分：${site(x.siteId).name}\n期間：${period(x)}\n参加事項：${x.items.join(' / ') || '（なし）'}\n参加メンバー：${names(x)}`;
+    return `案件：${x.title}${x.tentative ? '（仮決定' + (x.tentNote ? '：' + x.tentNote : '') + '）' : ''}\n区分：${site(x.siteId).name}\n期間：${period(x)}\n参加事項：${x.items.join(' / ') || '（なし）'}\n参加メンバー：${names(x)}`;
   }
   const L = [`案件：${b.title}`];
   if (b.title !== a.title) L.push(`案件名：${b.title} → ${a.title}`);
@@ -1060,6 +1084,7 @@ function describe(kind, b, a) {
   if (b.items.join('\n') !== a.items.join('\n')) L.push(`参加事項：${b.items.join(' / ') || '（なし）'} → ${a.items.join(' / ') || '（なし）'}`);
   if (names(b) !== names(a)) L.push(`参加メンバー：${names(b)} → ${names(a)}`);
   fieldDefs().forEach(f => { const x1 = (b.fields || {})[f.id] || '', x2 = (a.fields || {})[f.id] || ''; if (x1 !== x2) L.push(`${f.label}：${x1 || '（なし）'} → ${x2 || '（なし）'}`); });
+  if (!!b.tentative !== !!a.tentative || (b.tentNote || '') !== (a.tentNote || '')) L.push(`決定の状態：${b.tentative ? '仮決定' + (b.tentNote ? '（' + b.tentNote + '）' : '') : '本決定'} → ${a.tentative ? '仮決定' + (a.tentNote ? '（' + a.tentNote + '）' : '') : '本決定'}`);
   if ((b.memo || '') !== (a.memo || '')) L.push('メモを変更');
   if (L.length === 1) L.push('（内容の変更なし）');
   return L.join('\n');
@@ -1379,7 +1404,7 @@ function saveSettings() {
   state.settings.holidays = draft.holidays.slice().sort((a, b) => a.date.localeCompare(b.date));
   state.settings.fields = draft.fields;
   const ids = new Set(state.members.map(m => m.id));
-  state.events.forEach(e => { e.memberIds = e.memberIds.filter(i => ids.has(i)); e.tentativeIds = (e.tentativeIds || []).filter(i => ids.has(i)); });
+  state.events.forEach(e => { e.memberIds = e.memberIds.filter(i => ids.has(i)); e.tentativeIds = (e.tentativeIds || []).filter(i => ids.has(i)); e.leaderIds = (e.leaderIds || []).filter(i => ids.has(i)); });
   if (!ids.has(state.settings.currentUserId)) state.settings.currentUserId = state.members[0].id;
   save(); render(); closeModal(); toast('管理者設定を保存しました');
 }
@@ -1403,7 +1428,8 @@ function openHelp() {
   <ul class="list" style="line-height:1.8">
     <li><b>案件を追加</b>：右上の青い「案件を追加」（スマホは右下の丸いボタン）、または日付マスの「＋」・ダブルクリック。</li>
     <li><b>時刻</b>：案件に開始・終了時刻を入れられます（空欄なら終日）。同じ日の予定は、終日 → 時刻の早い順に並びます。</li>
-    <li><b>参加メンバー</b>：人ごとに色が決まっています。色地に白文字＝本メンバー、白地に色文字（点線の枠）＝仮メンバー。□＝社員、○＝バイト。編集画面で名前を押すたびに「本 → 仮 → 外す」と切り替わります。</li>
+    <li><b>参加メンバー</b>：人ごとに色が決まっています。色地に白文字＝本メンバー、白地に色文字（点線の枠）＝仮メンバー、黒い外枠つき＝責任者（先頭に表示）。□＝社員、○＝バイト。編集画面で名前を押すたびに「本 → 仮 → 責任者 → 外す」と切り替わります。</li>
+<li><b>仮決定の案件</b>：編集画面の「決定の状態」で本決定／仮決定を選べます。仮決定にすると表題の前に「仮」が付き、枠が点線・斜線の背景になります。仮の理由は任意で書け、案件にカーソルを合わせると表示されます。</li>
     <li><b>案件の項目</b>：参加人数・薬品数・協力業者・宿泊などを案件ごとに入力できます（項目は管理者設定で追加・変更）。</li>
     <li><b>人で絞り込み</b>：カレンダーの上の「自分のみ」「表示する人」で、その人が参加する案件だけを表示します。</li>
     <li><b>祝日</b>：日曜日と同じ赤で表示します（管理者設定で変更できます）。</li>
