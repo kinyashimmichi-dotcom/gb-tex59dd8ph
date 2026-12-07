@@ -134,7 +134,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 /* 1日表示 */
 .dayview{padding:.8em 1em 1.2em;font-size:var(--fs,13px)}
 .dayview .dhead{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:.6em;font-weight:700;font-size:1.15em}
-.dcard{border:1px solid color-mix(in srgb,var(--c) 45%,#fff);border-left:.45em solid var(--c);background:color-mix(in srgb,var(--c) 10%,#fff);border-radius:.5em;padding:.6em .9em;margin:.5em 0;cursor:pointer;overflow-wrap:anywhere}
+.dcard{border:1px solid color-mix(in srgb,var(--c) 45%,#fff);border-left:.45em solid var(--lc,var(--c));background:color-mix(in srgb,var(--c) 10%,#fff);border-radius:.5em;padding:.6em .9em;margin:.5em 0;cursor:pointer;overflow-wrap:anywhere}
 .dcard:hover{box-shadow:0 3px 8px rgba(0,0,0,.15)}
 .dcard .dt{font-weight:700;font-size:1.15em;color:color-mix(in srgb,var(--c) 55%,#111)}
 .tm{font-variant-numeric:tabular-nums;font-weight:700;margin-right:.3em;padding:0 .25em;border-radius:.25em;background:rgba(255,255,255,.75);color:#1a1a1c}
@@ -185,7 +185,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 
 /* ブロックの大きさはすべて文字サイズ（--fs）に連動 */
 .bar{position:relative;z-index:2;margin:.12em .2em;padding:.22em .45em .28em;border-radius:.4em;cursor:pointer;
-  background:color-mix(in srgb,var(--c) 16%,#fff);border:1px solid color-mix(in srgb,var(--c) 45%,#fff);border-left:.38em solid var(--c);
+  background:color-mix(in srgb,var(--c) 16%,#fff);border:1px solid color-mix(in srgb,var(--c) 45%,#fff);border-left:.38em solid var(--lc,var(--c));
   box-shadow:0 1px 2px rgba(0,0,0,.12);min-width:0;align-self:start}
 .bar:hover{box-shadow:0 3px 8px rgba(0,0,0,.18)}
 .bar .t,.bar .mm,.bar li,.bar .meta{overflow-wrap:anywhere}
@@ -333,9 +333,9 @@ body.locked .top,body.locked .legend,body.locked .board-frame{visibility:hidden}
       <button data-d="normal" title="表題＋参加メンバーの名前">標準</button>
       <button data-d="detail" title="表題＋参加事項（中身）＋参加メンバー">詳細</button>
     </div></div>
-    <div class="vprow"><span class="vpl">案件の色</span><div class="seg" id="colorBy">
-      <button data-cb="leader" title="責任者がいる案件は、責任者の色を薄くした色で表示（いない案件は区分の色）">責任者の色</button>
-      <button data-cb="site" title="すべての案件を区分の色で表示">区分の色</button>
+    <div class="vprow"><span class="vpl">左端の帯の色</span><div class="seg" id="colorBy">
+      <button data-cb="leader" title="責任者がいる案件は、左端の帯を責任者の色にする（背景は区分の色のまま）">責任者の色</button>
+      <button data-cb="site" title="左端の帯も区分の色にする">区分の色</button>
     </div></div>
     <div class="vprow"><span class="vpl">表示モード</span><div class="seg" id="mode">
       <button data-m="fit" title="タブ対応モード：どんな大きさの画面でも、1か月分の予定がスクロールなしで全部入る（文字は自動で小さくなる）">タブ対応</button>
@@ -688,9 +688,10 @@ function mColor(m, list = state.members) {
 const dispName = m => (m && String(m.displayName || '').trim()) || shortName(m && m.name).charAt(0) || '？';
 const isTent = (e, id) => (e.tentativeIds || []).includes(id);
 const isLead = (e, id) => (e.leaderIds || []).includes(id);
-const evColor = e => {                          // 案件の色：責任者がいればその人の色、いなければ区分の色
-  if (view.colorBy !== 'site') { const m = (e.leaderIds || []).map(member).find(Boolean); if (m) return mColor(m); }
-  return site(e.siteId).color;
+const evStyle = e => {                          // 背景は区分の色、左端の帯は責任者の色（いなければ区分の色）
+  let s = '--c:' + site(e.siteId).color;
+  if (view.colorBy !== 'site') { const m = (e.leaderIds || []).map(member).find(Boolean); if (m) s += ';--lc:' + mColor(m); }
+  return s;
 };
 const mState = (e, id) => isLead(e, id) ? 'lead' : isTent(e, id) ? 'tent' : 'conf';
 const ST_NAME = { conf: '本', tent: '仮', lead: '責任者' };
@@ -777,7 +778,7 @@ function render() {
       const itemList = e.items.length ? `<ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '';
       const pos = multi ? `grid-column:${cs}/${ce + 1};grid-row:${lane + 2};` : '';
       const bar = `<div class="bar ${cl ? 'cl' : ''} ${cr ? 'cr' : ''} ${x.ghost ? 'ghost' : ''} ${e.tentative ? 'tentev' : ''}" draggable="${!x.ghost}" data-id="${e.id}" data-ghost="${x.ghost || ''}"
-        style="${pos}--c:${evColor(e)}" title="${esc(e.title)}（${period(e)}）${esc(tentTip(e))}">
+        style="${pos}${evStyle(e)}" title="${esc(e.title)}（${period(e)}）${esc(tentTip(e))}">
         <div class="t">${cl ? '◀ ' : ''}${tentBadge(e)}${e.startTime && !cl ? `<span class="tm">${hm(e.startTime)}</span>` : ''}${esc(e.title)}${cr ? ' ▶' : ''}</div>
         ${view.density === 'normal' ? memLine : ''}
         ${view.density === 'detail' ? itemList + memLine + (fieldText(e).length ? `<div class="meta">${fieldText(e).map(([f, v]) => esc(f.label + '：' + v)).join('　')}</div>` : '') : ''}
@@ -809,7 +810,7 @@ function renderDay(list) {
   const cards = items.map(e => {
     const st = site(e.siteId);
     const names = e.memberIds.map(member).filter(Boolean).sort(byLead(e));
-    return `<div class="dcard ${e.tentative ? 'tentev' : ''}" data-id="${e.id}" style="--c:${evColor(e)}" title="${esc(e.title)}${esc(tentTip(e))}">
+    return `<div class="dcard ${e.tentative ? 'tentev' : ''}" data-id="${e.id}" style="${evStyle(e)}" title="${esc(e.title)}${esc(tentTip(e))}">
       <div class="dt">${tentBadge(e)}${e.start === e.end ? `<span class="tm">${e.startTime ? timeRange(e) : '終日'}</span>` : ''}${esc(e.title)}</div>
       <div class="dp">${period(e)}${fieldText(e).length ? '　' + fieldText(e).map(([f, v]) => esc(f.label + '：' + v)).join('　') : ''}</div>
       ${view.density !== 'compact' && e.items.length ? `<ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
@@ -1450,7 +1451,7 @@ function openHelp() {
   <ul class="list" style="line-height:1.8">
     <li><b>案件を追加</b>：右上の青い「案件を追加」（スマホは右下の丸いボタン）、または日付マスの「＋」・ダブルクリック。</li>
     <li><b>時刻</b>：案件に開始・終了時刻を入れられます（空欄なら終日）。同じ日の予定は、終日 → 時刻の早い順に並びます。</li>
-    <li><b>参加メンバー</b>：人ごとに色が決まっています。色地に白文字＝本メンバー、白地に色文字（点線の枠）＝仮メンバー、黒い太枠つき＝責任者（先頭に表示）。案件の色は、責任者がいればその人の色を薄くした色（「表示」で区分の色に切り替え可）。□＝社員、○＝バイト。編集画面で名前を押すたびに「本 → 仮 → 責任者 → 外す」と切り替わります。</li>
+    <li><b>参加メンバー</b>：人ごとに色が決まっています。色地に白文字＝本メンバー、白地に色文字（点線の枠）＝仮メンバー、黒い太枠つき＝責任者（先頭に表示）。案件の背景は区分の色、左端の帯は責任者の色（「表示」で区分の色に切り替え可）。□＝社員、○＝バイト。編集画面で名前を押すたびに「本 → 仮 → 責任者 → 外す」と切り替わります。</li>
 <li><b>仮決定の案件</b>：編集画面の「決定の状態」で本決定／仮決定を選べます。仮決定にすると表題の前に「仮」が付き、枠が点線・斜線の背景になります。仮の理由は任意で書け、案件にカーソルを合わせると表示されます。</li>
     <li><b>案件の項目</b>：参加人数・薬品数・協力業者・宿泊などを案件ごとに入力できます（項目は管理者設定で追加・変更）。</li>
     <li><b>人で絞り込み</b>：カレンダーの上の「自分のみ」「表示する人」で、その人が参加する案件だけを表示します。</li>
