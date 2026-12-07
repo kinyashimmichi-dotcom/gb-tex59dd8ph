@@ -227,8 +227,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .mc.part{border-radius:999px}
 .mc.conf{background:var(--mc);color:#fff}
 .mc.tent{background:#fff;color:var(--mc);border-style:dashed}
-.mc.lead{background:var(--mc);color:#fff;box-shadow:0 0 0 .1em #fff,0 0 0 .24em #1a1a1c;margin-left:.2em;margin-right:.3em}
-.mcn .lb2{display:inline-block;margin-left:.3em;padding:0 .35em;border:1px solid #1a1a1c;border-radius:.25em;font-size:.85em;font-weight:700}
+.mc.lead{background:var(--mc);color:#fff;box-shadow:0 0 0 .08em #fff,0 0 0 .26em #ffc700,0 0 0 .32em #1a1a1c;margin-left:.25em;margin-right:.35em}
+.mcn .lb2{display:inline-block;margin-left:.3em;padding:0 .35em;border:1px solid #1a1a1c;background:#ffc700;color:#1a1a1c;border-radius:.25em;font-size:.85em;font-weight:700}
 .mcw{display:inline-flex;align-items:center;gap:6px;margin:3px 10px 3px 0}
 .mcw .mc{font-size:16px;min-width:30px;height:30px}
 .mcn{font-size:16px}
@@ -238,7 +238,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pick .pk:not(.conf):not(.tent):not(.lead) .mc{opacity:.45}
 .pick .pk.conf{border-color:#1a1a1c;background:#eef4ff}
 .pick .pk.tent{border-color:#1a1a1c;border-style:dashed;background:#fff}
-.pick .pk.lead{border:2px solid #1a1a1c;background:#fff8e1}
+.pick .pk.lead{border:3px solid #ffc700;outline:1px solid #1a1a1c;background:#fff8e1}
 .pick .pks{font-weight:700;min-width:1em}
 .pick label{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #d6dce2;border-radius:999px;cursor:pointer;user-select:none}
 .pick input{width:auto;margin:0}
@@ -970,7 +970,7 @@ function openDetail(id, ghostId) {
     ${e.items.length ? `<ul class="list">${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<div class="hint">（なし）</div>'}
     <h3>参加メンバー（${mems.length}名）</h3>
     <div class="mm">${mems.length ? mems.map(m => `<span class="mcw">${mChip(m, e, true)}</span>`).join('') : '<span class="hint">（未設定）</span>'}</div>
-    ${mems.length ? '<div class="hint" style="margin-top:4px">色地＝本メンバー、白地＝仮メンバー、黒い外枠＝責任者。□＝社員、○＝バイト</div>' : ''}
+    ${mems.length ? '<div class="hint" style="margin-top:4px">色地＝本メンバー、白地＝仮メンバー、黄色い外枠＝責任者。□＝社員、○＝バイト</div>' : ''}
     ${e.memo ? `<h3>メモ</h3><div style="white-space:pre-wrap">${esc(e.memo)}</div>` : ''}
     ${e.updatedBy ? `<div class="hint" style="margin-top:12px">最終更新：${esc(e.updatedBy)}${e.updatedAt ? '（' + fmtTime(e.updatedAt) + '）' : ''}</div>` : ''}
     <div class="actions">
@@ -1428,7 +1428,7 @@ function openHelp() {
   <ul class="list" style="line-height:1.8">
     <li><b>案件を追加</b>：右上の青い「案件を追加」（スマホは右下の丸いボタン）、または日付マスの「＋」・ダブルクリック。</li>
     <li><b>時刻</b>：案件に開始・終了時刻を入れられます（空欄なら終日）。同じ日の予定は、終日 → 時刻の早い順に並びます。</li>
-    <li><b>参加メンバー</b>：人ごとに色が決まっています。色地に白文字＝本メンバー、白地に色文字（点線の枠）＝仮メンバー、黒い外枠つき＝責任者（先頭に表示）。□＝社員、○＝バイト。編集画面で名前を押すたびに「本 → 仮 → 責任者 → 外す」と切り替わります。</li>
+    <li><b>参加メンバー</b>：人ごとに色が決まっています。色地に白文字＝本メンバー、白地に色文字（点線の枠）＝仮メンバー、黄色い外枠つき＝責任者（先頭に表示）。□＝社員、○＝バイト。編集画面で名前を押すたびに「本 → 仮 → 責任者 → 外す」と切り替わります。</li>
 <li><b>仮決定の案件</b>：編集画面の「決定の状態」で本決定／仮決定を選べます。仮決定にすると表題の前に「仮」が付き、枠が点線・斜線の背景になります。仮の理由は任意で書け、案件にカーソルを合わせると表示されます。</li>
     <li><b>案件の項目</b>：参加人数・薬品数・協力業者・宿泊などを案件ごとに入力できます（項目は管理者設定で追加・変更）。</li>
     <li><b>人で絞り込み</b>：カレンダーの上の「自分のみ」「表示する人」で、その人が参加する案件だけを表示します。</li>
