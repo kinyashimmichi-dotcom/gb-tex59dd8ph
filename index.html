@@ -165,7 +165,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .dow div{padding:6px 0}
 .dow div.sun{color:var(--sun)} .dow div.sat{color:var(--sat)}
 .day.hol .n{color:var(--sun)}
-.day .hn{font-size:.72em;color:var(--sun);margin-left:.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 3.6em);display:inline-block;vertical-align:baseline}
+.day .hn{font-size:.72em;color:var(--sun);margin-left:.3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:calc(100% - 4em);display:inline-block;vertical-align:baseline}
 .week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:0;overflow:hidden;border-bottom:1px solid var(--line);position:relative}
 .week:last-child{border-bottom:0}
 .day{grid-row:1/-1;border-right:1px solid var(--line);padding:.2em .4em;position:relative}
@@ -176,8 +176,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .day.today{background:var(--today)}
 .day.today .n{background:var(--ink);color:#fff;border-radius:1em;padding:0 .5em}
 .day.drop{background:#e2efff;outline:2px dashed var(--accent);outline-offset:-3px}
-.day .add{position:absolute;top:0;right:.2em;border:0;background:transparent;color:var(--sub);padding:0 .3em;opacity:0;font-size:1.1em;line-height:1.4}
-.day:hover .add{opacity:1}
+.day .add{position:absolute;top:.15em;right:.2em;width:1.5em;height:1.5em;padding:0;border:0;border-radius:50%;background:#1d4ed8;color:#fff;font-size:1em;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.8;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .1s,opacity .1s}
+.day:hover .add,.day .add:focus-visible{opacity:1}
+.day .add:hover{transform:scale(1.18);background:#1e40af}
+.multibtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:6px;padding:0 14px;border:1px solid #1d4ed8;border-radius:8px;background:#fff;color:#1d4ed8;font-weight:700;cursor:pointer;font-size:15px}
+.multibtn[aria-pressed=true]{background:#eef4ff}
 
 /* ブロックの大きさはすべて文字サイズ（--fs）に連動 */
 .bar{position:relative;z-index:2;margin:.12em .2em;padding:.22em .45em .28em;border-radius:.4em;cursor:pointer;
@@ -778,7 +781,7 @@ function render() {
       const d = addDays(ws, i), dt = parse(d);
       const hol = HOL.get(d);
       const cls = [view.span === 'month' && dt.getMonth() !== first.getMonth() && 'other', d === todayS && 'today', dt.getDay() === 0 && 'sun', dt.getDay() === 6 && 'sat', hol && 'hol'].filter(Boolean).join(' ');
-      days += `<div class="day ${cls}" style="grid-column:${i + 1}" data-date="${d}"><span class="n" data-goday="${d}" title="${hol ? esc(hol) + '／' : ''}この日を1日表示で見る">${view.span === 'week' ? (dt.getMonth() + 1) + '/' : ''}${dt.getDate()}</span>${hol ? `<span class="hn">${esc(hol)}</span>` : ''}<button class="add" data-add="${d}" title="この日に案件を追加">＋</button></div>`;
+      days += `<div class="day ${cls}" style="grid-column:${i + 1}" data-date="${d}"><span class="n" data-goday="${d}" title="${hol ? esc(hol) + '／' : ''}この日を1日表示で見る">${view.span === 'week' ? (dt.getMonth() + 1) + '/' : ''}${dt.getDate()}</span>${hol ? `<span class="hn">${esc(hol)}</span>` : ''}<button class="add" data-add="${d}" title="この日に案件を追加" aria-label="${dt.getMonth() + 1}月${dt.getDate()}日に案件を追加">＋</button></div>`;
     }
     html += `<div class="week" data-start="${ws}" style="grid-template-rows:1.75em repeat(${lanes.length},auto) auto minmax(0,1fr)">${days}${bars}</div>`;
   }
@@ -1008,9 +1011,10 @@ function openEditor(id, date, copyFrom) {
     <label class="f">区分（色分け）</label>
     <select id="fSite">${state.sites.map(s => `<option value="${s.id}" ${s.id === v.siteId ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
     <div class="row2">
-      <div><label class="f">開始日</label><input type="date" id="fStart" value="${v.start}"></div>
-      <div><label class="f">終了日</label><input type="date" id="fEnd" value="${v.end}"></div>
+      <div><label class="f" for="fStart" id="fStartLbl">${v.end !== v.start ? '開始日' : '日付'}</label><input type="date" id="fStart" value="${v.start}"></div>
+      <div id="fEndWrap" ${v.end !== v.start ? '' : 'hidden'}><label class="f" for="fEnd">終了日</label><input type="date" id="fEnd" value="${v.end}"></div>
     </div>
+    <button type="button" class="multibtn" id="fMulti" aria-pressed="${v.end !== v.start}" aria-controls="fEndWrap">${v.end !== v.start ? '✓ 複数日かかる（押すと1日だけに戻す）' : '＋ 複数日かかる（期間を入力）'}</button>
     <div class="row2">
       <div><label class="f" for="fStartTime">開始時刻 <span class="hint">空欄なら終日</span></label><input type="time" id="fStartTime" value="${v.startTime || ''}" step="300"></div>
       <div><label class="f" for="fEndTime">終了時刻 <span class="hint">任意</span></label><input type="time" id="fEndTime" value="${v.endTime || ''}" step="300"></div>
@@ -1031,6 +1035,13 @@ function openEditor(id, date, copyFrom) {
     ${needs ? '<div class="warn">📨 保存すると<b>承認依頼</b>が送られます。承認されるとカレンダーに反映されます。</div>' : ''}
     <div class="actions"><button data-act="close">キャンセル</button><button class="primary" id="fSave">${needs ? '承認依頼を送る' : '保存する'}</button></div>`);
   $('#fTitle').focus();
+  $('#fMulti').onclick = () => {                 // 複数日かかる：終了日の欄を出す／しまう
+    const on = $('#fEndWrap').hidden;
+    $('#fEndWrap').hidden = !on; $('#fMulti').setAttribute('aria-pressed', on);
+    $('#fMulti').textContent = on ? '✓ 複数日かかる（押すと1日だけに戻す）' : '＋ 複数日かかる（期間を入力）';
+    $('#fStartLbl').textContent = on ? '開始日' : '日付';
+    if (on) { if (!$('#fEnd').value || $('#fEnd').value <= $('#fStart').value) $('#fEnd').value = addDays($('#fStart').value || ymd(new Date()), 1); $('#fEnd').focus(); }
+  };
   document.querySelectorAll('input[name=fSt]').forEach(r => r.onchange = () => { $('#fTentWrap').hidden = !document.querySelector('input[name=fSt][value=tent]').checked; });
   document.querySelectorAll('.pick [data-pk]').forEach(b => b.onclick = () => {   // 本 → 仮 → 外す
     const next = { '': 'conf', conf: 'tent', tent: 'lead', lead: '' }[b.dataset.st];
@@ -1043,7 +1054,7 @@ function openEditor(id, date, copyFrom) {
   });
   $('#fSave').onclick = () => {
     const title = $('#fTitle').value.trim();
-    let start = $('#fStart').value, end = $('#fEnd').value;
+    let start = $('#fStart').value, end = $('#fEndWrap').hidden ? start : $('#fEnd').value;
     const startTime = SAFE_TIME($('#fStartTime').value), endTime = startTime ? SAFE_TIME($('#fEndTime').value) : '';
     if (!title) { toast('案件名を入れてください'); $('#fTitle').focus(); return; }
     if (!start) { toast('開始日を入れてください'); return; }
