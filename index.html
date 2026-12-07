@@ -231,8 +231,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .mc.part{border-radius:999px}
 .mc.conf{background:var(--mc);color:#fff}
 .mc.tent{background:#fff;color:var(--mc);border-style:dashed}
-.mc.lead{background:var(--mc);color:#fff;box-shadow:0 0 0 .08em #fff,0 0 0 .26em #ffc700,0 0 0 .32em #1a1a1c;margin-left:.25em;margin-right:.35em}
-.mcn .lb2{display:inline-block;margin-left:.3em;padding:0 .35em;border:1px solid #1a1a1c;background:#ffc700;color:#1a1a1c;border-radius:.25em;font-size:.85em;font-weight:700}
+.mc.lead{background:var(--mc);color:#fff;box-shadow:0 0 0 .07em #fff,0 0 0 .3em #000;margin-left:.25em;margin-right:.35em}
+.mcn .lb2{display:inline-block;margin-left:.3em;padding:0 .35em;border:2px solid #000;background:#fff;color:#000;border-radius:.25em;font-size:.85em;font-weight:700}
 .mcw{display:inline-flex;align-items:center;gap:6px;margin:3px 10px 3px 0}
 .mcw .mc{font-size:16px;min-width:30px;height:30px}
 .mcn{font-size:16px}
@@ -242,7 +242,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pick .pk:not(.conf):not(.tent):not(.lead) .mc{opacity:.45}
 .pick .pk.conf{border-color:#1a1a1c;background:#eef4ff}
 .pick .pk.tent{border-color:#1a1a1c;border-style:dashed;background:#fff}
-.pick .pk.lead{border:3px solid #ffc700;outline:1px solid #1a1a1c;background:#fff8e1}
+.pick .pk.lead{border:3px solid #000;background:#fff}
 .pick .pks{font-weight:700;min-width:1em}
 .pick label{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border:1px solid #d6dce2;border-radius:999px;cursor:pointer;user-select:none}
 .pick input{width:auto;margin:0}
@@ -332,6 +332,10 @@ body.locked .top,body.locked .legend,body.locked .board-frame{visibility:hidden}
       <button data-d="compact" title="表題だけ表示">表題のみ</button>
       <button data-d="normal" title="表題＋参加メンバーの名前">標準</button>
       <button data-d="detail" title="表題＋参加事項（中身）＋参加メンバー">詳細</button>
+    </div></div>
+    <div class="vprow"><span class="vpl">案件の色</span><div class="seg" id="colorBy">
+      <button data-cb="leader" title="責任者がいる案件は、責任者の色を薄くした色で表示（いない案件は区分の色）">責任者の色</button>
+      <button data-cb="site" title="すべての案件を区分の色で表示">区分の色</button>
     </div></div>
     <div class="vprow"><span class="vpl">表示モード</span><div class="seg" id="mode">
       <button data-m="fit" title="タブ対応モード：どんな大きさの画面でも、1か月分の予定がスクロールなしで全部入る（文字は自動で小さくなる）">タブ対応</button>
@@ -622,6 +626,7 @@ function logout(expired) {
 
 const view = { month: ymd(new Date(new Date().getFullYear(), new Date().getMonth(), 1)), density: 'normal', hidden: new Set(), zoom: 1, mode: 'fit' };
 try { view.density = localStorage.getItem(KEY + '-density') || 'normal'; } catch (e) {}
+view.colorBy = 'leader'; try { view.colorBy = localStorage.getItem(KEY + '-colorBy') === 'site' ? 'site' : 'leader'; } catch (e) {}
 try { view.zoom = Number(localStorage.getItem(KEY + '-zoom')) || 1; } catch (e) {}
 try { view.mode = localStorage.getItem(KEY + '-mode') === 'scroll' ? 'scroll' : 'fit'; } catch (e) {}
 // 表示する期間：month＝月 / week＝週 / day＝日。anchor はその期間に含まれる基準の日
@@ -683,6 +688,10 @@ function mColor(m, list = state.members) {
 const dispName = m => (m && String(m.displayName || '').trim()) || shortName(m && m.name).charAt(0) || '？';
 const isTent = (e, id) => (e.tentativeIds || []).includes(id);
 const isLead = (e, id) => (e.leaderIds || []).includes(id);
+const evColor = e => {                          // 案件の色：責任者がいればその人の色、いなければ区分の色
+  if (view.colorBy !== 'site') { const m = (e.leaderIds || []).map(member).find(Boolean); if (m) return mColor(m); }
+  return site(e.siteId).color;
+};
 const mState = (e, id) => isLead(e, id) ? 'lead' : isTent(e, id) ? 'tent' : 'conf';
 const ST_NAME = { conf: '本', tent: '仮', lead: '責任者' };
 const byLead = e => (a, b) => isLead(e, b.id) - isLead(e, a.id);   // 責任者を先頭に
@@ -715,6 +724,7 @@ function render() {
   $('#next').title = view.span === 'month' ? '次の月' : view.span === 'week' ? '次の週' : '次の日';
   document.querySelector('.dow').style.display = view.span === 'day' ? 'none' : '';
   document.querySelectorAll('#density button').forEach(b => b.classList.toggle('on', b.dataset.d === view.density));
+  document.querySelectorAll('#colorBy button').forEach(b => { b.classList.toggle('on', b.dataset.cb === view.colorBy); b.setAttribute('aria-pressed', b.dataset.cb === view.colorBy); });
   $('#board').classList.toggle('compact', view.density === 'compact');
   $('#board').classList.toggle('normal', view.density === 'normal');
   // ユーザー
@@ -767,7 +777,7 @@ function render() {
       const itemList = e.items.length ? `<ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '';
       const pos = multi ? `grid-column:${cs}/${ce + 1};grid-row:${lane + 2};` : '';
       const bar = `<div class="bar ${cl ? 'cl' : ''} ${cr ? 'cr' : ''} ${x.ghost ? 'ghost' : ''} ${e.tentative ? 'tentev' : ''}" draggable="${!x.ghost}" data-id="${e.id}" data-ghost="${x.ghost || ''}"
-        style="${pos}--c:${st.color}" title="${esc(e.title)}（${period(e)}）${esc(tentTip(e))}">
+        style="${pos}--c:${evColor(e)}" title="${esc(e.title)}（${period(e)}）${esc(tentTip(e))}">
         <div class="t">${cl ? '◀ ' : ''}${tentBadge(e)}${e.startTime && !cl ? `<span class="tm">${hm(e.startTime)}</span>` : ''}${esc(e.title)}${cr ? ' ▶' : ''}</div>
         ${view.density === 'normal' ? memLine : ''}
         ${view.density === 'detail' ? itemList + memLine + (fieldText(e).length ? `<div class="meta">${fieldText(e).map(([f, v]) => esc(f.label + '：' + v)).join('　')}</div>` : '') : ''}
@@ -799,7 +809,7 @@ function renderDay(list) {
   const cards = items.map(e => {
     const st = site(e.siteId);
     const names = e.memberIds.map(member).filter(Boolean).sort(byLead(e));
-    return `<div class="dcard ${e.tentative ? 'tentev' : ''}" data-id="${e.id}" style="--c:${st.color}" title="${esc(e.title)}${esc(tentTip(e))}">
+    return `<div class="dcard ${e.tentative ? 'tentev' : ''}" data-id="${e.id}" style="--c:${evColor(e)}" title="${esc(e.title)}${esc(tentTip(e))}">
       <div class="dt">${tentBadge(e)}${e.start === e.end ? `<span class="tm">${e.startTime ? timeRange(e) : '終日'}</span>` : ''}${esc(e.title)}</div>
       <div class="dp">${period(e)}${fieldText(e).length ? '　' + fieldText(e).map(([f, v]) => esc(f.label + '：' + v)).join('　') : ''}</div>
       ${view.density !== 'compact' && e.items.length ? `<ul>${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : ''}
@@ -974,7 +984,7 @@ function openDetail(id, ghostId) {
     ${e.items.length ? `<ul class="list">${e.items.map(i => `<li>${esc(i)}</li>`).join('')}</ul>` : '<div class="hint">（なし）</div>'}
     <h3>参加メンバー（${mems.length}名）</h3>
     <div class="mm">${mems.length ? mems.map(m => `<span class="mcw">${mChip(m, e, true)}</span>`).join('') : '<span class="hint">（未設定）</span>'}</div>
-    ${mems.length ? '<div class="hint" style="margin-top:4px">色地＝本メンバー、白地＝仮メンバー、黄色い外枠＝責任者。□＝社員、○＝バイト</div>' : ''}
+    ${mems.length ? '<div class="hint" style="margin-top:4px">色地＝本メンバー、白地＝仮メンバー、黒い太枠＝責任者。□＝社員、○＝バイト</div>' : ''}
     ${e.memo ? `<h3>メモ</h3><div style="white-space:pre-wrap">${esc(e.memo)}</div>` : ''}
     ${e.updatedBy ? `<div class="hint" style="margin-top:12px">最終更新：${esc(e.updatedBy)}${e.updatedAt ? '（' + fmtTime(e.updatedAt) + '）' : ''}</div>` : ''}
     <div class="actions">
@@ -1440,7 +1450,7 @@ function openHelp() {
   <ul class="list" style="line-height:1.8">
     <li><b>案件を追加</b>：右上の青い「案件を追加」（スマホは右下の丸いボタン）、または日付マスの「＋」・ダブルクリック。</li>
     <li><b>時刻</b>：案件に開始・終了時刻を入れられます（空欄なら終日）。同じ日の予定は、終日 → 時刻の早い順に並びます。</li>
-    <li><b>参加メンバー</b>：人ごとに色が決まっています。色地に白文字＝本メンバー、白地に色文字（点線の枠）＝仮メンバー、黄色い外枠つき＝責任者（先頭に表示）。□＝社員、○＝バイト。編集画面で名前を押すたびに「本 → 仮 → 責任者 → 外す」と切り替わります。</li>
+    <li><b>参加メンバー</b>：人ごとに色が決まっています。色地に白文字＝本メンバー、白地に色文字（点線の枠）＝仮メンバー、黒い太枠つき＝責任者（先頭に表示）。案件の色は、責任者がいればその人の色を薄くした色（「表示」で区分の色に切り替え可）。□＝社員、○＝バイト。編集画面で名前を押すたびに「本 → 仮 → 責任者 → 外す」と切り替わります。</li>
 <li><b>仮決定の案件</b>：編集画面の「決定の状態」で本決定／仮決定を選べます。仮決定にすると表題の前に「仮」が付き、枠が点線・斜線の背景になります。仮の理由は任意で書け、案件にカーソルを合わせると表示されます。</li>
     <li><b>案件の項目</b>：参加人数・薬品数・協力業者・宿泊などを案件ごとに入力できます（項目は管理者設定で追加・変更）。</li>
     <li><b>人で絞り込み</b>：カレンダーの上の「自分のみ」「表示する人」で、その人が参加する案件だけを表示します。</li>
@@ -1487,6 +1497,7 @@ $('#adminBtn').onclick = openAdmin;
 $('#fabAdd').onclick = () => openEditor(null);   // スマホ：メニューを開く／閉じる（開閉後に1か月を収め直す）
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter' && $('#q').value.trim()) { e.preventDefault(); openSearch($('#q').value); } });
 $('#sheet').addEventListener('click', e => { const r = e.target.closest('[data-sres]'); if (r) jumpTo(r.dataset.sres); });
+$('#colorBy').onclick = e => { const b = e.target.closest('button'); if (!b) return; view.colorBy = b.dataset.cb; try { localStorage.setItem(KEY + '-colorBy', view.colorBy); } catch (er) {} render(); };
 $('#density').onclick = e => { const b = e.target.closest('button'); if (!b) return; view.density = b.dataset.d; try { localStorage.setItem(KEY + '-density', view.density); } catch (er) {} render(); };
 $('#mode').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); };
 $('#zoom').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.z === 'fit') setZoom(1); else stepZoom(b.dataset.z === '+' ? 1 : -1); };
