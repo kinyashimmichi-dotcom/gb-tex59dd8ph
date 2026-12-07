@@ -176,9 +176,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .day.today{background:var(--today)}
 .day.today .n{background:var(--ink);color:#fff;border-radius:1em;padding:0 .5em}
 .day.drop{background:#e2efff;outline:2px dashed var(--accent);outline-offset:-3px}
-.day .add{position:absolute;top:.15em;right:.2em;width:1.5em;height:1.5em;padding:0;border:0;border-radius:50%;background:#1d4ed8;color:#fff;font-size:1em;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.8;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .1s,opacity .1s}
+.day .add{position:absolute;top:0;right:.1em;min-width:1.6em;height:1.6em;padding:0;border:0;background:transparent;color:#000;font-size:1.45em;font-weight:900;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:0;transition:transform .1s}
 .day:hover .add,.day .add:focus-visible{opacity:1}
-.day .add:hover{transform:scale(1.18);background:#1e40af}
+.day .add:hover{transform:scale(1.2)}
+@media (hover:none){.day .add{opacity:1}}   /* タッチ端末はカーソルが無いので常に表示 */
 .multibtn{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-top:6px;padding:0 14px;border:1px solid #1d4ed8;border-radius:8px;background:#fff;color:#1d4ed8;font-weight:700;cursor:pointer;font-size:15px}
 .multibtn[aria-pressed=true]{background:#eef4ff}
 
